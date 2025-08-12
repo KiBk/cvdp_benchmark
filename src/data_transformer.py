@@ -90,6 +90,28 @@ class DataTransformer:
             if 'prompt' in transformed['input']:
                 transformed['prompt'] = transformed['input']['prompt']
             
+            # If output.context has a file with empty string content (""),
+            # append a guidance line to the prompt specifying the output filename.
+            # Example: Output files should be called priority_encoder.v
+            if 'output' in transformed and 'context' in transformed['output']:
+                try:
+                    empty_string_files = [
+                        fp for fp, val in transformed['output']['context'].items() if val == ""
+                    ]
+                    if empty_string_files:
+                        target_path = empty_string_files[0]
+                        target_name = os.path.basename(target_path)
+                        guidance = f"Your output files should be called {target_name}"
+                        if 'prompt' in transformed and transformed['prompt']:
+                            if not transformed['prompt'].endswith('\n'):
+                                transformed['prompt'] += '\n'
+                            transformed['prompt'] += guidance
+                        else:
+                            transformed['prompt'] = guidance
+                except Exception:
+                    # Non-fatal: if anything goes wrong here, skip guidance update
+                    pass
+            
             # Handle output.response - add to context as a document
             # but also preserve the original output.response structure
             if 'output' in transformed and 'response' in transformed['output']:
